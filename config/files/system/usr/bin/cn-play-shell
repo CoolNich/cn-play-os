@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Starts the CN-PLAY interface fullscreen.
+exec chromium-browser \
+  --kiosk --app=file:///usr/share/cn-play/index.html \
+  --noerrdialogs --disable-infobars --no-first-run \
+  --user-data-dir="$HOME/.config/cn-play"
