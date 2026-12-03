@@ -66,16 +66,21 @@ jobs:
 
           mkdir -p release-assets
           PART_PREFIX="release-assets/cn-play-fedora-workstation-x86_64.iso.part"
-          split --bytes=2000000000 --numeric-suffixes=1 --suffix-length=1 \
+          split --bytes=2100000000 --numeric-suffixes=1 --suffix-length=1 \
             "$ISO_PATH" "$PART_PREFIX"
 
           PART1="${PART_PREFIX}1"
           PART2="${PART_PREFIX}2"
-          test -f "$PART1"
-          test -f "$PART2"
-          test ! -f "${PART_PREFIX}3"
-          test "$(stat -c '%s' "$PART1")" -lt 2147483648
-          test "$(stat -c '%s' "$PART2")" -lt 2147483648
+          if [[ ! -f "$PART1" || ! -f "$PART2" || -f "${PART_PREFIX}3" ]]; then
+            echo "Expected the ISO to fit in exactly two release parts." >&2
+            exit 1
+          fi
+          PART1_SIZE="$(stat -c '%s' "$PART1")"
+          PART2_SIZE="$(stat -c '%s' "$PART2")"
+          if (( PART1_SIZE >= 2147483648 || PART2_SIZE >= 2147483648 )); then
+            echo "A release part exceeds GitHub's 2 GiB per-asset limit." >&2
+            exit 1
+          fi
 
           EXPECTED_SHA="$(awk 'NR == 1 {print $1}' "$CHECKSUM_PATH")"
           ACTUAL_SHA="$(cat "$PART1" "$PART2" | sha256sum | awk '{print $1}')"
