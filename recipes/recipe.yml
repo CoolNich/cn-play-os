@@ -9,10 +9,11 @@ modules:
       - source: system
         destination: /
 
-  - type: rpm-ostree
+  - type: dnf
     install:
-      - chromium        # runs the CN-PLAY interface in fullscreen kiosk mode
-      - htop
+      packages:
+        - chromium      # runs the CN-PLAY interface in fullscreen kiosk mode
+        - htop
 
   - type: default-flatpaks
     configurations:
