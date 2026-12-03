@@ -24,5 +24,3 @@ modules:
   - type: script
     scripts:
       - rebrand.sh
-
-  - type: signing
