@@ -3,10 +3,11 @@ on:
   schedule:
     - cron: "00 17 * * *" # build at 17:00 UTC every day
   push:
-    paths-ignore: # don't rebuild if only documentation has changed
+    paths-ignore: # don't rebuild the OS image for installer-only changes
       - "**.md"
       - "docs/**"
       - ".github/workflows/build-iso.yml"
+      - "iso/**"
   pull_request:
   workflow_dispatch: # allow manually triggering builds
 

@@ -1,0 +1,7 @@
+label: "CN-PLAY-FEDORA"
+grub2:
+  timeout: 5
+  entries:
+    - name: "Install CN-PLAY (Fedora Workstation)"
+      linux: "${kernelpath} ${root} inst.webui"
+      initrd: "${initrdpath}"

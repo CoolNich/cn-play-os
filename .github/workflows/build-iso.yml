@@ -13,9 +13,13 @@ jobs:
     if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == github.event.repository.default_branch) }}
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       packages: read
 
     steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
       - name: Prepare image reference
         id: image
         shell: bash
@@ -34,27 +38,51 @@ jobs:
           IMAGE_REF: ${{ steps.image.outputs.ref }}
         run: sudo podman pull --authfile "$HOME/.docker/config.json" "$IMAGE_REF"
 
-      - name: Build bootable ISO
-        id: build
-        uses: ublue-os/titanoboa@5c457c3d0518bd17e754be0fd98a60d29d26abb4
-        with:
-          image-ref: ${{ steps.image.outputs.ref }}
+      - name: Build Fedora installer image
+        shell: bash
+        env:
+          IMAGE_REF: ${{ steps.image.outputs.ref }}
+        run: |
+          sudo podman build \
+            --security-opt label=disable \
+            --build-arg "CNPLAY_IMAGE=$IMAGE_REF" \
+            --tag localhost/cn-play-installer:latest \
+            iso
+
+      - name: Build bootable installer ISO
+        shell: bash
+        env:
+          IMAGE_REF: ${{ steps.image.outputs.ref }}
+        run: |
+          set -euo pipefail
+          mkdir -p output
+          sudo podman run --rm --privileged --security-opt label=disable \
+            --volume /var/lib/containers/storage:/var/lib/containers/storage \
+            --volume "$GITHUB_WORKSPACE/output:/output" \
+            --workdir /output \
+            ghcr.io/osbuild/image-builder-cli:latest \
+            build \
+            --bootc-ref localhost/cn-play-installer:latest \
+            --bootc-installer-payload-ref "$IMAGE_REF" \
+            --bootc-default-fs ext4 \
+            generic-iso
 
       - name: Prepare ISO and checksum
         shell: bash
-        env:
-          ISO_PATH: ${{ steps.build.outputs.iso-dest }}
         run: |
           set -euo pipefail
+          ISO_PATH="$(find output -type f -name '*.iso' -print -quit)"
+          test -n "$ISO_PATH"
           mkdir -p dist
-          cp "$ISO_PATH" dist/cn-play-live-x86_64.iso
+          cp "$ISO_PATH" dist/cn-play-fedora-workstation-x86_64.iso
           cd dist
-          sha256sum cn-play-live-x86_64.iso > cn-play-live-x86_64.iso-CHECKSUM
+          sha256sum cn-play-fedora-workstation-x86_64.iso \
+            > cn-play-fedora-workstation-x86_64.iso-CHECKSUM
 
       - name: Upload ISO artifact
         uses: actions/upload-artifact@v4
         with:
-          name: cn-play-live-x86_64
+          name: cn-play-fedora-workstation-x86_64
           path: dist/
           if-no-files-found: error
           retention-days: 14
