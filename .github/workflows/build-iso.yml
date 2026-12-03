@@ -56,7 +56,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p output
-          sudo podman run --rm --privileged --security-opt label=disable \
+          sudo podman run --rm --privileged --userns=host --security-opt label=disable \
             --volume /var/lib/containers/storage:/var/lib/containers/storage \
             --volume "$GITHUB_WORKSPACE/output:/output" \
             --workdir /output \
