@@ -1,0 +1,116 @@
+name: Publish Installer ISO Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: Successful Build Installer ISO workflow run ID
+        required: true
+        type: string
+      release_tag:
+        description: Release tag to create
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Download ISO artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: cn-play-fedora-workstation-x86_64
+          path: release-input
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.source_run_id }}
+
+      - name: Split ISO and publish release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+
+          [[ "$SOURCE_RUN_ID" =~ ^[0-9]+$ ]]
+          [[ "$RELEASE_TAG" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]
+
+          RUN_JSON="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${SOURCE_RUN_ID}")"
+          SOURCE_SHA="$(jq -r '.head_sha' <<< "$RUN_JSON")"
+          RUN_CONCLUSION="$(jq -r '.conclusion' <<< "$RUN_JSON")"
+          RUN_NAME="$(jq -r '.name' <<< "$RUN_JSON")"
+          test "$RUN_CONCLUSION" = "success"
+          test "$RUN_NAME" = "Build Installer ISO"
+          test -n "$SOURCE_SHA"
+
+          ISO_PATH="$(find release-input -maxdepth 1 -type f -name '*.iso' -print -quit)"
+          CHECKSUM_PATH="$(find release-input -maxdepth 1 -type f -name '*-CHECKSUM' -print -quit)"
+          test -n "$ISO_PATH"
+          test -n "$CHECKSUM_PATH"
+
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "Release already exists: $RELEASE_TAG" >&2
+            exit 1
+          fi
+
+          mkdir -p release-assets
+          PART_PREFIX="release-assets/cn-play-fedora-workstation-x86_64.iso.part"
+          split --bytes=2000000000 --numeric-suffixes=1 --suffix-length=1 \
+            "$ISO_PATH" "$PART_PREFIX"
+
+          PART1="${PART_PREFIX}1"
+          PART2="${PART_PREFIX}2"
+          test -f "$PART1"
+          test -f "$PART2"
+          test ! -f "${PART_PREFIX}3"
+          test "$(stat -c '%s' "$PART1")" -lt 2147483648
+          test "$(stat -c '%s' "$PART2")" -lt 2147483648
+
+          EXPECTED_SHA="$(awk 'NR == 1 {print $1}' "$CHECKSUM_PATH")"
+          ACTUAL_SHA="$(cat "$PART1" "$PART2" | sha256sum | awk '{print $1}')"
+          test "$ACTUAL_SHA" = "$EXPECTED_SHA"
+
+          cp "$CHECKSUM_PATH" release-assets/
+          cat > release-assets/REASSEMBLE.txt <<'EOF'
+          Join the two parts in numeric order to recreate the ISO.
+
+          Windows:
+          copy /b cn-play-fedora-workstation-x86_64.iso.part1+cn-play-fedora-workstation-x86_64.iso.part2 cn-play-fedora-workstation-x86_64.iso
+
+          Linux/macOS:
+          cat cn-play-fedora-workstation-x86_64.iso.part1 cn-play-fedora-workstation-x86_64.iso.part2 > cn-play-fedora-workstation-x86_64.iso
+
+          Verify the result with the included -CHECKSUM file.
+          EOF
+
+          cat > release-notes.md <<EOF
+          CN-PLAY Fedora Workstation x86_64 installer ISO.
+
+          Built from commit \`${SOURCE_SHA}\` in workflow run ${SOURCE_RUN_ID}.
+          Download both ISO parts and join them in numeric order using
+          \`REASSEMBLE.txt\`. Verify the reconstructed ISO with the included
+          checksum file.
+
+          An internet connection is required during installation to fetch the
+          CN-PLAY image from the public GitHub Container Registry package.
+          The ISO has passed the build workflow; boot/install testing is not
+          yet confirmed.
+          EOF
+
+          gh release create "$RELEASE_TAG" \
+            --target "$SOURCE_SHA" \
+            --title "CN-PLAY Fedora Workstation Installer ISO ($RELEASE_TAG)" \
+            --notes-file release-notes.md
+          gh release upload "$RELEASE_TAG" \
+            "$PART1" "$PART2" release-assets/*-CHECKSUM release-assets/REASSEMBLE.txt

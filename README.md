@@ -33,5 +33,11 @@ are required during installation so Anaconda can fetch the image.
 Images and ISOs are currently unsigned; the checksum detects download errors
 but does not verify who produced the ISO.
 
+To publish a built ISO in the repository, run **Actions → Publish Installer
+ISO Release → Run workflow**, providing the successful build run ID and a
+release tag. The workflow splits the ISO into two release assets because
+GitHub limits each release asset to under 2 GiB. Download both parts and follow
+the release's `REASSEMBLE.txt` instructions, then verify the ISO checksum.
+
 ## Concept art
 See `docs/cn-play-concept.png` for the CN-PLAY UI concept the interface is based on.
