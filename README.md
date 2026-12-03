@@ -20,16 +20,16 @@ controller-friendly console interface. The image is built from
 
 ## Create a bootable installer ISO
 
-The **Build Installer ISO** workflow uses Fedora's
-[image-builder](https://github.com/osbuild/image-builder) to create an x86_64
-Anaconda installer ISO. The custom CN-PLAY image is embedded as the install
-payload, so installation does not need to pull it from the registry.
+The **Build Installer ISO** workflow uses
+[Titanoboa](https://github.com/ublue-os/titanoboa) to create an x86_64 Fedora
+Anaconda installer ISO from the custom image.
 It runs automatically after a successful `bluebuild` run on the default branch.
 To start it manually, open **Actions → Build Installer ISO → Run workflow**.
 
 Download `cn-play-fedora-workstation-x86_64.iso` and its `-CHECKSUM` file from
 the workflow run's artifacts. The ISO is a build artifact, not a prebuilt file
-in this repository.
+in this repository. An internet connection and a public `cn-play` GHCR package
+are required during installation so Anaconda can fetch the image.
 Images and ISOs are currently unsigned; the checksum detects download errors
 but does not verify who produced the ISO.
 

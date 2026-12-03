@@ -1,6 +1,5 @@
-FROM quay.io/fedora/fedora-bootc:45
-
 ARG CNPLAY_IMAGE
+FROM ${CNPLAY_IMAGE}
 
 RUN dnf install -qy \
     anaconda \
@@ -12,9 +11,6 @@ RUN dnf install -qy \
     dracut-network \
     net-tools \
     grub2-efi-x64-cdboot \
-    grub2-common \
-    grub2-pc-modules \
-    grub2-tools-extra \
     plymouth \
     cockpit-ws \
     cockpit-bridge \
@@ -25,18 +21,14 @@ RUN dnf install -qy \
     default-fonts-other-sans \
     google-noto-sans-cjk-fonts \
     jq \
-    xorrisofs \
-    squashfs-tools \
-    isomd5sum \
     && dnf clean all
 
 RUN mkdir -p /boot/efi && cp -ra /usr/lib/efi/*/*/EFI /boot/efi
 
-RUN mkdir -p /usr/lib/image-builder/bootc
-COPY iso.yaml /usr/lib/image-builder/bootc/iso.yaml
+COPY iso.yaml /usr/lib/bootc-image-builder/iso.yaml
 
 RUN mkdir -p /usr/share/anaconda && \
-    printf 'bootc --source-imgref containers-storage:%s --target-imgref %s\n' \
+    printf 'bootc --source-imgref registry:%s --target-imgref %s\n' \
         "$CNPLAY_IMAGE" "$CNPLAY_IMAGE" \
         > /usr/share/anaconda/interactive-defaults.ks
 

@@ -44,34 +44,24 @@ jobs:
           IMAGE_REF: ${{ steps.image.outputs.ref }}
         run: |
           sudo podman build \
+            --pull=never \
             --security-opt label=disable \
             --build-arg "CNPLAY_IMAGE=$IMAGE_REF" \
             --tag localhost/cn-play-installer:latest \
             iso
 
       - name: Build bootable installer ISO
-        shell: bash
-        env:
-          IMAGE_REF: ${{ steps.image.outputs.ref }}
-        run: |
-          set -euo pipefail
-          mkdir -p output
-          sudo podman run --rm --privileged --userns=host --security-opt label=disable \
-            --volume /var/lib/containers/storage:/var/lib/containers/storage \
-            --volume "$GITHUB_WORKSPACE/output:/output" \
-            --workdir /output \
-            ghcr.io/osbuild/image-builder-cli:latest \
-            build \
-            --bootc-ref localhost/cn-play-installer:latest \
-            --bootc-installer-payload-ref "$IMAGE_REF" \
-            --bootc-default-fs ext4 \
-            generic-iso
+        id: build
+        uses: ublue-os/titanoboa@5c457c3d0518bd17e754be0fd98a60d29d26abb4
+        with:
+          image-ref: localhost/cn-play-installer:latest
 
       - name: Prepare ISO and checksum
         shell: bash
+        env:
+          ISO_PATH: ${{ steps.build.outputs.iso-dest }}
         run: |
           set -euo pipefail
-          ISO_PATH="$(find output -type f -name '*.iso' -print -quit)"
           test -n "$ISO_PATH"
           mkdir -p dist
           cp "$ISO_PATH" dist/cn-play-fedora-workstation-x86_64.iso

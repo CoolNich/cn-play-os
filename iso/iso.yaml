@@ -3,5 +3,5 @@ grub2:
   timeout: 5
   entries:
     - name: "Install CN-PLAY (Fedora Workstation)"
-      linux: "${kernelpath} ${root} inst.webui"
-      initrd: "${initrdpath}"
+      linux: "/images/pxeboot/vmlinuz root=live:CDLABEL=CN-PLAY-FEDORA rd.live.image inst.webui"
+      initrd: "/images/pxeboot/initrd.img"
