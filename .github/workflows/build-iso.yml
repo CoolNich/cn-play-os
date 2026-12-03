@@ -19,7 +19,7 @@ jobs:
       - name: Prepare image reference
         id: image
         shell: bash
-        run: echo "ref=ghcr.io/${GITHUB_REPOSITORY,,}/cn-play:latest" >> "$GITHUB_OUTPUT"
+        run: echo "ref=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/cn-play:latest" >> "$GITHUB_OUTPUT"
 
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v3
@@ -27,6 +27,12 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull image into Podman storage
+        shell: bash
+        env:
+          IMAGE_REF: ${{ steps.image.outputs.ref }}
+        run: sudo podman pull --authfile "$HOME/.docker/config.json" "$IMAGE_REF"
 
       - name: Build bootable ISO
         id: build
